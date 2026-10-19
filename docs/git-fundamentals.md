@@ -350,3 +350,107 @@ It is a local remote-tracking ref recording the state last fetched from the remo
 ---
 
 *These notes summarize the Git concepts covered so far. Add the next topic after its concepts have been understood and checked.*
+
+
+## 15. Branching and merging commands
+
+| Command | Purpose |
+| --- | --- |
+| `git branch` | List local branches |
+| `git branch -a` | List local and remote-tracking branches |
+| `git branch <name>` | Create a branch without switching to it |
+| `git switch <name>` | Switch to an existing branch |
+| `git switch -c <name>` | Create and switch to a branch |
+| `git branch -d <name>` | Delete a local branch if Git considers it safely merged |
+| `git branch -D <name>` | Force-delete a local branch |
+| `git merge <branch>` | Merge the named branch into the current branch |
+| `git merge --abort` | Abort an in-progress merge when possible |
+
+### Merge direction matters
+
+To merge `feature/payment` into `main`:
+
+```bash
+git switch main
+git merge feature/payment
+```
+
+The **current branch is the destination**. If you switch to `feature/payment` and run `git merge main`, you merge `main` into the feature branch instead.
+
+A **fast-forward merge** moves the destination branch forward when it has no divergent commits to reconcile. A **three-way merge** combines changes from the two branch tips using their common ancestor and may create a merge commit.
+
+### Resolving merge conflicts
+
+```bash
+git status
+# Edit conflicted files and remove conflict markers after resolving them
+git add <resolved-file>
+git commit
+```
+
+Resolve each conflicted file, stage the resolved result, and complete the merge if Git has not completed it automatically. To abandon the merge instead, use `git merge --abort` when possible. Be careful if you had uncommitted work before starting the merge.
+
+## 16. Remote collaboration commands
+
+| Command | Purpose |
+| --- | --- |
+| `git remote -v` | Show configured remote URLs |
+| `git fetch origin` | Download remote updates without integrating them into the current branch |
+| `git fetch --prune` | Fetch updates and remove stale remote-tracking references |
+| `git pull` | Fetch and integrate updates into the current branch; behavior may use merge or rebase configuration |
+| `git push` | Push local commits to the configured upstream |
+| `git push origin main` | Push local `main` to the remote's `main` branch |
+| `git push -u origin <branch>` | Push a branch and set its upstream |
+| `git branch -vv` | Show local branches and their upstream-tracking relationships |
+| `git branch --set-upstream-to=origin/main main` | Set local `main` to track `origin/main` |
+
+### Fetch vs pull
+
+- **`git fetch origin`** downloads remote updates and updates remote-tracking references, such as `origin/main`. It does not merge them into your current branch.
+- **`git pull`** fetches updates and integrates them into your current branch, usually by fast-forwarding or merging. Depending on options/configuration, it can rebase instead.
+
+To fetch, inspect remote commits, and then merge `origin/main` into your current feature branch:
+
+```bash
+git fetch origin
+git log --oneline HEAD..origin/main
+git switch feature/payment
+git merge origin/main
+```
+
+This assumes `origin/main` is the intended source branch. The log command shows commits reachable from `origin/main` that are not reachable from the current `HEAD`.
+
+### Push and upstream tracking
+
+For a new branch:
+
+```bash
+git push -u origin feature/payment
+```
+
+The `-u` option sets upstream tracking, so later `git push` and `git pull` commands can usually omit the remote and branch names while you are on that branch.
+
+An upstream is the remote-tracking branch a local branch follows by default. For example, local `feature/payment` may track `origin/feature/payment`. The name `origin/main` refers to a local remote-tracking reference, not a live branch object on GitHub.
+
+If a push is rejected because the remote has commits you do not have, fetch and inspect the remote changes, integrate them appropriately, and then push again. Avoid force-pushing shared branches unless you understand the impact and have coordinated with collaborators.
+
+## 17. Quick command checklist
+
+```bash
+# Branches and merging
+git branch -a
+git switch -c feature/payment
+git switch main
+git merge feature/payment
+
+# Remote collaboration
+git remote -v
+git fetch origin
+git log --oneline HEAD..origin/main
+git pull
+git push
+git push -u origin feature/payment
+git branch -vv
+```
+
+Use `git status` before and after operations when you are unsure what state the repository is in.
