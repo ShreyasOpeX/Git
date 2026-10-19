@@ -1,4 +1,4 @@
-# Git Fundamentals: Local Changes to GitHub
+# Git Fundamentals: Local Changes, History, and Internals
 
 ## 1. Git vs GitHub
 
@@ -28,15 +28,14 @@ git branch -vv
 - `git remote -v` displays configured remote URLs.
 - `git branch -vv` shows local branches and their upstream-tracking information.
 
-## 3. The three places to understand
+## 3. The working tree, index, commits, and remote
 
-Git changes move through three main areas:
+Git changes move through these areas:
 
-1. **Working tree** — the files as they currently exist on disk.
-2. **Staging area (index)** — the exact changes prepared for the next commit.
-3. **Local repository history (commits)** — snapshots already recorded in history.
-
-The remote repository, such as GitHub, is a separate destination for commits.
+1. **Working tree** — files as they currently exist on disk.
+2. **Staging area (index)** — the exact file state prepared for the next commit.
+3. **Local repository history** — commits already recorded.
+4. **Remote repository** — a separate destination for pushed commits, such as GitHub.
 
 Typical flow:
 
@@ -45,51 +44,51 @@ Edit file
    |
    v
 Working tree
-   |  git add
+   | git add
    v
-Staging area
-   |  git commit
+Staging area (index)
+   | git commit
    v
 Local commit history
-   |  git push
+   | git push
    v
-Remote repository (GitHub)
+Remote repository
 ```
 
-## 4. Commands for inspecting changes
+## 4. Inspecting changes
 
-### Check the repository state
+### Repository state
 
 ```bash
 git status
 ```
 
-This reports changes such as untracked files, unstaged modifications, staged changes, and whether the current branch is ahead of or behind its upstream branch.
+Reports untracked files, unstaged modifications, staged changes, and the current branch's relationship to its upstream when configured.
 
-### See unstaged changes
+### Unstaged changes
 
 ```bash
 git diff
 ```
 
-This compares the working tree with the staging area. It shows edits that have not been staged.
+Compares the working tree with the index. It shows edits that have not been staged.
 
-### See staged changes
+### Staged changes
 
 ```bash
 git diff --staged
 ```
 
-This compares the staging area with the current commit (usually `HEAD`). It shows what the next commit would include.
+Compares the index with `HEAD` (normally the current commit). It shows what the next commit would include.
 
-### View commit history
+### Commit history
 
 ```bash
 git log --oneline
-git log --oneline --decorate
+git log --oneline --decorate --all --graph
 ```
 
-These show a compact commit history; `--decorate` also displays helpful references such as branch names and `HEAD`.
+The second command also shows decorations such as branch names and a graph of reachable commit history.
 
 ## 5. What `git add` actually does
 
@@ -97,7 +96,7 @@ These show a compact commit history; `--decorate` also displays helpful referenc
 git add README.md
 ```
 
-`git add` stages the file's contents **as they exist at the moment the command runs**. It does not create a commit and it does not continuously stage future edits.
+`git add` stages the file contents **as they exist when the command runs**. It does not create a commit and does not automatically stage later edits.
 
 Example:
 
@@ -105,7 +104,7 @@ Example:
 2. Run `git add README.md` — the first edit is staged.
 3. Edit `README.md` again without another `git add` — the new edit is unstaged.
 
-The same file can then appear in both sections of `git status`:
+The same file can appear in both sections of `git status`:
 
 ```text
 Changes to be committed:
@@ -115,19 +114,17 @@ Changes not staged for commit:
   modified: README.md
 ```
 
-This is expected: the staging area contains an earlier snapshot, while the working tree contains newer contents.
+This is expected: the index holds an earlier snapshot while the working tree has newer contents. Run `git add README.md` again to stage the latest contents.
 
-Run `git add README.md` again to stage the latest contents too.
+## 6. File states: untracked to pushed
 
-## 6. Tracked, modified, untracked, staged, committed
-
-- **Untracked** — Git is not tracking this file in the current repository history/index.
-- **Modified** — a tracked file has changes relative to the version Git is comparing against.
-- **Staged** — changes are in the staging area and are prepared for the next commit.
+- **Untracked** — the file is not currently tracked by Git.
+- **Modified** — a tracked file differs from the version Git compares it against.
+- **Staged** — its current state has been added to the index for the next commit.
 - **Committed** — staged content has been recorded in a local commit.
-- **Pushed** — commits have been sent to the remote repository.
+- **Pushed** — commits containing that snapshot have been sent to the remote.
 
-Editing a file that was already committed does **not** make it untracked again. It normally appears as modified.
+Editing a previously committed file does **not** make it untracked again; it normally becomes modified.
 
 ## 7. What `git commit` includes
 
@@ -135,11 +132,9 @@ Editing a file that was already committed does **not** make it untracked again. 
 git commit -m "docs: update README"
 ```
 
-A commit records the content in the staging area. It does **not** automatically include later unstaged edits, even when those edits are in the same file.
+A commit records the state represented by the index. It does not automatically include later unstaged edits, even if they are in the same file.
 
-For example, if the first edit is staged and a second edit is made afterward without staging it, the commit contains the staged version. The second edit remains in the working tree.
-
-Before committing, use `git status` and `git diff --staged` to check what is about to be recorded.
+Before committing, use `git status` and `git diff --staged` to inspect what will be recorded. A commit is local until you push it.
 
 ## 8. What `git push` does
 
@@ -147,11 +142,11 @@ Before committing, use `git status` and `git diff --staged` to check what is abo
 git push
 ```
 
-`git push` sends local commits to the configured remote branch. It does **not** upload arbitrary uncommitted changes from the working tree or staging area.
+`git push` sends local commits to a configured remote branch. It does **not** upload arbitrary uncommitted changes from the working tree or index.
 
-If you edit `README.md` and immediately run `git push` without staging and committing, Git has no new commit containing that edit to send. The remote will not receive that change. You may see `Everything up-to-date`, while `git status` still reports the file as modified.
+If you edit a file and run `git push` without staging and committing, there is no new commit containing that edit to send. The remote will not receive the change; Git may say `Everything up-to-date` while `git status` still reports a modified file.
 
-The full sequence is:
+A careful sequence is:
 
 ```bash
 git status
@@ -162,7 +157,7 @@ git commit -m "docs: update README"
 git push
 ```
 
-## 9. The `origin/main` upstream message
+## 9. Upstream tracking and the `origin/main` message
 
 A message such as:
 
@@ -170,28 +165,165 @@ A message such as:
 Your branch is based on 'origin/main', but the upstream is gone.
 ```
 
-means the local branch has upstream-tracking configuration referring to a remote-tracking branch that Git cannot currently find. This can happen when the remote branch does not exist yet or the tracking reference/configuration is stale. It does not mean the local commit itself is broken.
+means the local branch's upstream configuration refers to a remote-tracking branch Git cannot currently find. The remote branch may not exist, or the tracking reference/configuration may be stale. It does not mean the local commit is broken.
 
-After confirming the remote URL and branch situation, a first push commonly uses:
+After checking the remote URL and branch names, a first push commonly uses:
 
 ```bash
 git push -u origin main
 ```
 
-The `-u` option sets the upstream tracking relationship for future pushes and pulls. Do not run this blindly if your branch or remote has a different name; inspect `git remote -v` and `git branch -vv` first.
+The `-u` option sets upstream tracking for future pushes and pulls. Check `git remote -v` and `git branch -vv` first rather than assuming the branch is named `main`.
 
-## 10. Practical mental model
+## 10. Branches are references to commits
 
-Remember these four commands:
+A branch is a **movable reference** naming a commit, not a separate copy of the project files.
 
-- `git add` — prepare a snapshot of changes.
-- `git commit` — record the staged snapshot in local history.
-- `git push` — send commits to the remote.
-- `git status` — inspect where your current changes stand.
+```bash
+git branch feature
+git switch feature
+# or create and switch in one step:
+git switch -c feature
+```
 
-A safe habit is to run `git status` before and after staging, committing, and pushing.
+- `git branch feature` creates a branch at the current commit but does not switch to it.
+- `git switch feature` moves the working context to that branch.
+- `git switch -c feature` creates and switches to the new branch.
+- Creating a branch does not create a commit or a remote branch.
 
-## Quick reference
+Normally, `HEAD` symbolically points to the current local branch, and that branch points to a commit:
+
+```text
+HEAD -> refs/heads/main -> C2 -> C1
+```
+
+If you switch to `feature`, `HEAD` points to `refs/heads/feature`. When you commit on `feature`, that branch reference advances to the new commit; `main` stays where it was. If commits are made independently on both branches, their histories diverge.
+
+## 11. Detached HEAD
+
+In the usual state, `HEAD` points to a branch name. In a **detached HEAD** state, `HEAD` points directly to a commit instead of pointing symbolically to a branch.
+
+You can enter this state by checking out a commit:
+
+```bash
+git switch --detach <commit-hash>
+# Older equivalent:
+git checkout <commit-hash>
+```
+
+You can inspect old commits and even create new commits while detached. However, no branch name automatically advances to keep track of those new commits. If you switch away, a detached commit may no longer be reachable from a branch and can eventually be garbage-collected.
+
+If you want to keep work created while detached, create a branch while still at that commit:
+
+```bash
+git switch -c save-my-work
+```
+
+Useful diagnostics:
+
+```bash
+git status
+git log --oneline --decorate --all --graph
+git reflog
+```
+
+- `git status` indicates whether `HEAD` is detached.
+- `git reflog` records recent movements of `HEAD` and local references, and can help locate commits that are no longer referenced by a branch.
+- The reflog is a recovery aid, not a permanent backup; entries expire and unreachable objects can eventually be pruned.
+
+## 12. Git's object model: blobs, trees, commits, and refs
+
+Git represents a project snapshot using objects and references.
+
+### Blob
+
+A **blob** stores file content. It does not store the file name or directory path. Two files with identical content can refer to the same blob object.
+
+### Tree
+
+A **tree** represents a directory. It records entries such as names, file modes, and references to blobs or child trees. A root tree represents the top-level project snapshot.
+
+### Commit
+
+A **commit** points to a root tree and records metadata such as author, committer, message, and parent commit(s).
+
+- A root commit has no parent.
+- A normal commit usually has one parent.
+- A merge commit usually has two or more parents.
+
+Git history is therefore a graph of commits, not merely a list of file changes. Each commit identifies a complete project snapshot through its tree, while Git can reuse unchanged objects instead of duplicating all file contents for every commit.
+
+### References and `HEAD`
+
+A **ref** is a human-readable name pointing to an object, commonly a commit. Examples include:
+
+- `refs/heads/main` — local branch reference.
+- `refs/heads/feature` — another local branch.
+- `refs/remotes/origin/main` — local remote-tracking reference representing the observed state of `origin/main`.
+
+A local branch is a movable ref. A remote-tracking branch is also a local ref; it is not the remote server itself.
+
+Normal state:
+
+```text
+HEAD -> refs/heads/main -> Commit C2 -> Commit C1
+```
+
+Detached state:
+
+```text
+HEAD -> Commit C1
+```
+
+### How a commit is made internally
+
+At a high level:
+
+1. Editing changes files in the working tree.
+2. `git add` updates the index to represent the content selected for the next snapshot.
+3. Git writes or reuses the required blob objects and builds tree objects representing the staged directory structure.
+4. Git creates a commit object pointing to the root tree and its parent commit(s).
+5. The current branch ref advances to the new commit (or, in detached state, `HEAD` advances directly).
+
+Git is **content-addressed**: an object's identifier is derived from its type, size, and content. Identical object data in the same hash format yields the same identifier. Traditional repositories commonly use SHA-1; repositories can also be created with SHA-256. Git stores objects as loose objects or in packfiles under `.git/objects`.
+
+### Commands to inspect internals
+
+```bash
+git symbolic-ref HEAD
+git rev-parse HEAD
+git cat-file -p HEAD
+git ls-tree HEAD
+git ls-files --stage
+```
+
+- `git symbolic-ref HEAD` prints the symbolic ref when `HEAD` points to a branch; it fails when `HEAD` is detached.
+- `git rev-parse HEAD` prints the current commit ID.
+- `git cat-file -p HEAD` displays the commit object's readable contents, including its tree and parent IDs.
+- `git ls-tree HEAD` lists entries in the commit's root tree.
+- `git ls-files --stage` shows index entries and their blob IDs.
+
+## 13. Common interview checks
+
+**Q: Does creating a branch copy all project files?**  
+No. It creates a reference to an existing commit. The working tree changes when you switch branches.
+
+**Q: Does `git branch feature` switch to the new branch?**  
+No. Use `git switch feature` or `git switch -c feature`.
+
+**Q: Can you commit while in detached HEAD?**  
+Yes. The commit is created, but no branch automatically points to it. Create a branch before switching away if you want to preserve it safely.
+
+**Q: Why doesn't a commit duplicate every file's content?**  
+A commit points to a tree representing the snapshot. Git can reuse unchanged blobs and subtrees; objects are content-addressed.
+
+**Q: What is the difference between a branch and a commit?**  
+A commit is an object representing a snapshot plus history metadata. A branch is a movable reference to a commit.
+
+**Q: Is `origin/main` the actual branch stored on GitHub?**  
+It is a local remote-tracking ref recording the state last fetched from the remote. The actual remote branch lives on the remote repository.
+
+## 14. Quick reference
 
 | Command | Purpose |
 | --- | --- |
@@ -200,12 +332,21 @@ A safe habit is to run `git status` before and after staging, committing, and pu
 | `git diff --staged` | Show staged changes |
 | `git add <file>` | Stage the current contents of a file |
 | `git commit -m "message"` | Create a local commit from staged changes |
-| `git log --oneline` | View compact commit history |
+| `git log --oneline --decorate --all --graph` | Inspect commit history and refs |
 | `git remote -v` | Inspect remote URLs |
 | `git branch -vv` | Inspect local branches and upstreams |
+| `git branch <name>` | Create a branch without switching |
+| `git switch <name>` | Switch branches |
+| `git switch -c <name>` | Create and switch to a branch |
+| `git switch --detach <hash>` | Check out a commit with detached HEAD |
+| `git reflog` | Inspect recent local ref/HEAD movements |
+| `git rev-parse HEAD` | Print current commit ID |
+| `git cat-file -p HEAD` | Inspect the current commit object |
+| `git ls-tree HEAD` | Inspect the commit's root tree |
+| `git ls-files --stage` | Inspect index entries |
 | `git push` | Send commits to the configured remote |
 | `git push -u origin main` | Push `main` and set upstream tracking |
 
 ---
 
-*These notes cover the concepts practiced so far. Add new sections as the learning track progresses.*
+*These notes summarize the Git concepts covered so far. Add the next topic after its concepts have been understood and checked.*
