@@ -372,3 +372,116 @@ The first shows working-tree changes not in the index; the second shows what is 
 - Reflog helps recover local reference movements; create a branch to preserve a recovered commit.
 - Preview `git clean` with `-n`; `-fd` deletes untracked files/directories.
 - Never force-push shared history casually; coordinate before rewriting commits others depend on.
+
+## 14. Additional high-value commands
+
+### Amend the latest local commit
+
+```bash
+git add <forgotten-file>
+git commit --amend
+```
+
+Use `git commit --amend` to update the latest commit message or replace its snapshot with the current index. It is useful when you forgot a file or want to correct a local commit message.
+
+**Important:** amend creates a replacement commit with a new hash. Avoid amending a commit that has already been pushed and shared unless you have coordinated the history rewrite.
+
+### Interactive rebase: clean up local commits
+
+```bash
+git rebase -i HEAD~3
+```
+
+Opens an editor for the last three commits. Common actions include:
+
+- `pick` — keep the commit as-is.
+- `reword` — keep the changes but edit the message.
+- `squash` — combine the commit with the previous picked commit and edit the combined message.
+- `fixup` — combine with the previous commit, usually discarding the fixup commit's message.
+- `drop` — remove the commit from the rebased sequence.
+
+Use interactive rebase to clean up **local, unpublished** history before opening a PR. It rewrites commit IDs; do not casually rewrite commits other people are using.
+
+### Compare a feature branch with main
+
+```bash
+git fetch origin
+git diff origin/main...feature/my-feature
+git log --oneline origin/main..feature/my-feature
+```
+
+- `git diff origin/main...feature/my-feature` compares the feature branch's changes since its merge base with `origin/main`.
+- `git log origin/main..feature/my-feature` lists commits reachable from the feature branch but not from `origin/main`.
+
+Use these to review what a PR adds. Confirm that `origin/main` is the intended base branch.
+
+### Rename or remove tracked files
+
+```bash
+git mv old-name.txt new-name.txt
+git rm obsolete.txt
+git status
+git commit -m "chore: rename or remove files"
+```
+
+Git records snapshots; rename detection is inferred when comparing snapshots. `git mv` and `git rm` update the working tree and index so the operation can be committed. If you delete a file manually, stage the deletion with `git add -A` or `git rm`.
+
+### Ignore generated or local-only files
+
+Create or update a `.gitignore` file, for example:
+
+```gitignore
+target/
+build/
+.env
+*.log
+```
+
+Patterns prevent matching **untracked** files from being added by ordinary `git add` workflows. If a file is already tracked, adding it to `.gitignore` does not untrack it. To stop tracking a file while keeping it locally:
+
+```bash
+git rm --cached .env
+git commit -m "chore: stop tracking local environment file"
+```
+
+Never commit secrets. If a secret was committed, removing the file in a later commit does not erase it from history; rotate the secret and follow your team's incident procedure.
+
+## 15. Recommended feature-branch workflow
+
+```bash
+# Start from an updated base
+git switch main
+git pull --ff-only origin main
+git switch -c feature/my-feature
+
+# Make changes and review the exact snapshot
+git status
+git diff
+git add <files>
+git diff --staged
+git commit -m "feat: describe change"
+
+# Publish the branch and set its upstream
+git push -u origin feature/my-feature
+```
+
+Open a pull request on GitHub with `main` as the base and the feature branch as the compare branch. Before requesting review, check the diff, confirm tests pass, and make sure generated files, secrets, and unrelated changes are not included.
+
+## 16. Final command-selection checklist
+
+| Situation | Preferred command |
+| --- | --- |
+| Discard unstaged edits to a tracked file | `git restore <file>` |
+| Unstage but keep edits | `git restore --staged <file>` |
+| Undo an unpublished commit but keep staged changes | `git reset --soft HEAD~1` |
+| Reverse a commit already shared with the team | `git revert <commit>` |
+| Temporarily shelve unfinished work | `git stash` |
+| Bring another branch's history into the current branch | `git merge <branch>` |
+| Replay a local feature branch on a new base | `git rebase origin/main` |
+| Bring one selected commit to the current branch | `git cherry-pick <commit>` |
+| Recover a commit after moving/resetting a branch | `git reflog`, then create a recovery branch |
+| Correct the latest unpublished commit | `git commit --amend` |
+| Preview untracked-file cleanup | `git clean -n` |
+| Review changes included by a feature branch | `git diff origin/main...feature/my-feature` |
+
+When unsure: stop, run `git status`, inspect the diff, and identify whether the target is the working tree, index, local history, or shared history before choosing a command.
